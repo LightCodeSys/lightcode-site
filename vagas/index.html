@@ -126,6 +126,7 @@ h1,h2,h3{font-family:Sora,sans-serif;letter-spacing:-.02em;margin:0}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:9px;background:rgba(var(--ink),.05);font-size:13px;color:var(--soft)}
 .chip .ic{width:14px;height:14px}
 .chip.money{background:var(--greenBg);color:var(--green);font-weight:600}
+.chip.lang{background:var(--violetBg);color:var(--violet);font-weight:600}
 .life{display:grid;gap:7px}
 .life-row{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
 .life-bar{height:5px;border-radius:99px;background:rgba(var(--ink),.08);overflow:hidden}
@@ -275,6 +276,11 @@ footer a:hover{color:var(--accentText)}
           <option value="RJ">Rio de Janeiro</option>
           <option value="BR">Remoto Brasil</option>
         </select>
+        <select class="sel" id="idioma" aria-label="Idioma do anúncio">
+          <option value="">Qualquer idioma</option>
+          <option value="pt">Só em português</option>
+          <option value="en">Só em inglês</option>
+        </select>
         <select class="sel" id="ordem" aria-label="Ordenar">
           <option value="rec">Mais recentes</option>
           <option value="old">Mais antigas</option>
@@ -299,7 +305,7 @@ footer a:hover{color:var(--accentText)}
 <footer>
   <div class="wrap">
     <div>© 2026 Light Code Systems · <a href="https://lightcodesys.com.br/">lightcodesys.com.br</a><br>A candidatura é sempre gratuita e feita no site oficial da empresa.</div>
-    <div style="display:flex;gap:20px;flex-wrap:wrap"><span>Piloto — produto em evolução</span></div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap"><a href="termos.html">Termos de uso</a><a href="privacidade.html">Privacidade (LGPD)</a><a href="garantia.html">Garantia de 7 dias</a></div>
   </div>
 </footer>
 
@@ -332,7 +338,7 @@ footer a:hover{color:var(--accentText)}
       <li><div>Receba seu e-mail e senha<small>Acesso liberado por 30 dias.</small></div></li>
     </ol>
     <a class="btn btn-wa" id="waBtn" target="_blank" rel="noopener"><svg class="ic"><use href="#i-wa"/></svg>Falar no WhatsApp</a>
-    <p class="price-note">Garantia de 7 dias: devolução integral pelo mesmo Pix.</p>
+    <p class="price-note">Garantia de 7 dias: devolução integral pelo mesmo Pix.<br>Ao assinar, você concorda com os <a href="termos.html" style="text-decoration:underline">Termos</a> e a <a href="privacidade.html" style="text-decoration:underline">Política de Privacidade</a>.</p>
   </div>
 </div>
 
@@ -349,7 +355,7 @@ const WHATSAPP = "5521996591804"; // número do WhatsApp sem + nem espaços
 
 /* ====================================================================== */
 
-const AREA_COR = {Dados:"#8B6CFF",Tecnologia:"#38BDF8",Marketing:"#F472B6",Atendimento:"#34D399",Administrativo:"#FBBF24",Vendas:"#F28C38",Design:"#C084FC",Financeiro:"#2DD4BF",RH:"#FB7185",Logística:"#A3E635",Saúde:"#60A5FA",Jurídico:"#FACC15",Produto:"#F97316",Segurança:"#EF4444"};
+const AREA_COR = {Dados:"#8B6CFF",Tecnologia:"#38BDF8",Marketing:"#F472B6",Atendimento:"#34D399",Administrativo:"#FBBF24",Vendas:"#F28C38",Design:"#C084FC",Financeiro:"#2DD4BF",RH:"#FB7185",Logística:"#A3E635",Saúde:"#60A5FA",Jurídico:"#FACC15",Produto:"#F97316",Segurança:"#EF4444",Operações:"#94A3B8",Educação:"#E879F9"};
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -363,6 +369,10 @@ const cor = a => AREA_COR[a] || "#A3AEC2";
 const NOVA_H = 24, DIAS = 7, DIAS_OFICIAL = 30;
 const FONTES_OFICIAIS = ["greenhouse", "greenhouse_eu", "lever", "ashby", "workable", "smartrecruiters", "recruitee"];
 const janela = v => FONTES_OFICIAIS.includes(v.fonte) ? DIAS_OFICIAL : DIAS;
+// Anúncio em inglês: título sem marcas de português e com termos em inglês, ou que cita inglês.
+const RX_PT = /[ãõçáéíóúâêô]|\b(analista|engenheir[oa]|desenvolvedor[a]?|gerente|coordenador[a]?|especialista|assistente|estagi[aá]rio|pleno|vendedor[a]?|executiv[oa]|agente|vaga|de|da|do|dos|das|em|para|com|e)\b/i;
+const RX_EN = /\b(senior|junior|engineer|developer|manager|lead|head|specialist|analyst|architect|designer|director|staff|principal|account|sales|support|customer|product|recruiter|accountant|of|and|the|for|with)\b/i;
+const pedeIngles = v => /ingl[eê]s|english/i.test(v.titulo) || (!RX_PT.test(v.titulo) && RX_EN.test(v.titulo));
 function rel(d){const h=Math.max(0,Math.floor((Date.now()-d.getTime())/36e5));if(h<1)return"agora há pouco";if(h<24)return`há ${h}h`;const dd=Math.floor(h/24);return dd===1?"há 1 dia":`há ${dd} dias`}
 function sai(d,dias=DIAS){const r=dias*864e5-(Date.now()-d.getTime());const dd=Math.ceil(r/864e5);return dd<=1?"sai do ar amanhã":`sai do ar em ${dd} dias`}
 
@@ -382,7 +392,7 @@ $("#waBtn").href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Oi! Que
 let vagas = [];
 let salvas = new Set();
 let assinante = null;
-const filtro = {q:"",area:"",modelo:"",local:"",ordem:"rec",salvas:false};
+const filtro = {q:"",area:"",modelo:"",local:"",idioma:"",ordem:"rec",salvas:false};
 
 // Modais
 function abrir(id){const m=$("#m-"+id);m.hidden=false;const f=m.querySelector("input,a.btn,button[type=submit]");setTimeout(()=>f&&f.focus(),50)}
@@ -478,8 +488,9 @@ async function carregarVagas() {
     data_publicacao: new Date(v.data_publicacao),
     coletado_em: v.coletado_em ? new Date(v.coletado_em) : null,
     _modelo: v.remoto ? "Remoto" : (v.hibrido ? "Híbrido" : "Presencial"),
-    _local_curto: v.remoto ? "Remoto · Brasil" : [v.cidade, v.estado].filter(Boolean).join(", ") || "—",
+    _local_curto: v.remoto ? (v.pais === "BR" ? "Brasil" : "Aceita Brasil") : [v.cidade, v.estado].filter(Boolean).join(", ") || "—",
   }));
+  vagas.forEach(v => { v._ingles = pedeIngles(v); });
   renderStats();
   renderUpdLine();
   render();
@@ -540,6 +551,7 @@ function card(v) {
       <span class="chip"><svg class="ic"><use href="#${modeloIc}"/></svg>${esc(v._modelo)}</span>
       <span class="chip"><svg class="ic"><use href="#i-pin"/></svg>${esc(v._local_curto)}</span>
       ${salario ? `<span class="chip money">${esc(salario)}</span>` : ''}
+      ${v._ingles ? '<span class="chip lang" title="Anúncio em inglês: a empresa provavelmente pede inglês avançado.">Em inglês</span>' : ''}
     </div>
     <div class="life">
       <div class="life-row"><span>Publicada ${rel(v.data_publicacao)}</span><span>${sai(v.data_publicacao, janela(v))}</span></div>
@@ -547,7 +559,7 @@ function card(v) {
     </div>
     <div class="job-foot">
       <span class="src"><svg class="ic"><use href="#i-shield"/></svg>${FONTES_OFICIAIS.includes(v.fonte) ? 'Site oficial da empresa' : 'Via ' + esc({remoteok:'Remote OK',weworkremotely:'We Work Remotely',curadoria:'curadoria Light'}[v.fonte]||v.fonte)}</span>
-      <a class="apply" href="${esc(v.url_original)}" target="_blank" rel="noopener">Candidatar<svg class="ic"><use href="#i-ext"/></svg></a>
+      <a class="apply" href="${esc(v.url_original)}" target="_blank" rel="noopener" data-vaga="${v.id}">Candidatar<svg class="ic"><use href="#i-ext"/></svg></a>
     </div>
   </article>`;
 }
@@ -560,6 +572,8 @@ function render() {
     if (filtro.local === "RJ" && v.estado !== "RJ") return false;
     if (filtro.local === "BR" && !v.remoto) return false;
     if (filtro.salvas && !salvas.has(v.id)) return false;
+    if (filtro.idioma === "pt" && v._ingles) return false;
+    if (filtro.idioma === "en" && !v._ingles) return false;
     if (q) {
       const hay = (v.titulo+" "+v.empresa+" "+(v.area||'')+" "+(v.cidade||'')+" "+(v.senioridade||'')+" "+(v.stack||'')).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
       if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
@@ -567,7 +581,7 @@ function render() {
     return true;
   });
   r.sort((a,b) => filtro.ordem==="rec" ? b.data_publicacao - a.data_publicacao : a.data_publicacao - b.data_publicacao);
-  const ativo = filtro.q || filtro.area || filtro.modelo || filtro.local || filtro.salvas;
+  const ativo = filtro.q || filtro.area || filtro.modelo || filtro.local || filtro.idioma || filtro.salvas;
   $("#resCount").innerHTML = `Mostrando <b>${r.length}</b> de ${vagas.length} vagas${filtro.area?` em <b>${esc(filtro.area)}</b>`:''}`;
   $("#clearBtn").hidden = !ativo;
   $("#grid").innerHTML = r.length
@@ -578,6 +592,8 @@ function render() {
 
 // Interações do grid e das áreas
 document.addEventListener("click", async e => {
+  const ap = e.target.closest("a.apply[data-vaga]");
+  if (ap) { sb.from("cliques").insert({ vaga_id: Number(ap.dataset.vaga) }).then(() => {}, () => {}); return; }
   const s = e.target.closest("[data-save]");
   if (s) {
     const id = Number(s.dataset.save);
@@ -606,14 +622,15 @@ $("#segModelo").addEventListener("click", e => {
 });
 $("#local").addEventListener("change", e => { filtro.local = e.target.value; render(); });
 $("#ordem").addEventListener("change", e => { filtro.ordem = e.target.value; render(); });
+$("#idioma").addEventListener("change", e => { filtro.idioma = e.target.value; render(); });
 $("#onlySaved").addEventListener("click", e => {
   filtro.salvas = !filtro.salvas;
   e.currentTarget.setAttribute("aria-pressed", filtro.salvas);
   render();
 });
 $("#clearBtn").addEventListener("click", () => {
-  Object.assign(filtro, {q:"",area:"",modelo:"",local:"",salvas:false});
-  $("#q").value = ""; $("#local").value = "";
+  Object.assign(filtro, {q:"",area:"",modelo:"",local:"",idioma:"",salvas:false});
+  $("#q").value = ""; $("#local").value = ""; $("#idioma").value = "";
   $("#onlySaved").setAttribute("aria-pressed", "false");
   $("#segModelo").querySelectorAll("button").forEach((x,i) => x.setAttribute("aria-pressed", i===0));
   render();

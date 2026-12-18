@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Light Vagas – As vagas de hoje, sem garimpo | Light Code Systems</title>
-<meta name="description" content="Vagas atualizadas duas vezes por dia: Rio de Janeiro presencial e híbrido e remoto Brasil. Só vagas de até 7 dias, sempre com link oficial.">
+<meta name="description" content="Vagas atualizadas duas vezes por dia: Rio de Janeiro presencial e híbrido e remoto Brasil. Só vagas recentes e ainda abertas.">
 <meta name="theme-color" content="#0A1626">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A1626'/%3E%3Cg fill='none' stroke='%23F28C38' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' transform='translate(4 4)'%3E%3Cpath d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z'/%3E%3Cpath d='M10.5 8.2 9 9.8l1.5 1.6M13.5 8.2 15 9.8l-1.5 1.6' stroke='%23A08BFF'/%3E%3C/g%3E%3C/svg%3E">
@@ -222,13 +222,13 @@ footer a:hover{color:var(--accentText)}
     <div class="wrap">
       <span class="eyebrow"><span class="live"></span><span>Atualizado 2x por dia útil</span></span>
       <h1>As vagas de hoje,<br><span class="serif">sem garimpo.</span></h1>
-      <p class="lead">Juntamos duas vezes por dia as vagas novas do <b>Rio de Janeiro</b> (presencial e híbrido) e do <b>remoto Brasil</b>. Só ficam no ar por 7 dias, e todas têm link oficial para você se candidatar.</p>
+      <p class="lead">Juntamos duas vezes por dia as vagas novas do <b>Rio de Janeiro</b> (presencial e híbrido) e do <b>remoto Brasil</b>. Só vaga recente e ainda aberta: a do site oficial da empresa fica enquanto estiver aberta, as demais saem em 7 dias.</p>
       <div class="hero-ctas">
         <button class="btn btn-primary" data-open="pix">Assinar por R$ 40/mês</button>
         <button class="btn btn-ghost" data-open="login">Já sou assinante</button>
       </div>
       <div class="hero-proof">
-        <div><b>7</b>dias de vagas sempre</div>
+        <div><b>23+</b>empresas monitoradas</div>
         <div><b>2x</b>atualizações por dia útil</div>
         <div><b>R$ 0</b>taxa pra candidatura</div>
       </div>
@@ -252,7 +252,7 @@ footer a:hover{color:var(--accentText)}
         </div>
       </div>
       <div class="stats">
-        <div class="stat hl"><b id="sTotal">0</b><span>vagas ativas (até 7 dias)</span></div>
+        <div class="stat hl"><b id="sTotal">0</b><span>vagas abertas agora</span></div>
         <div class="stat"><b id="sRemote">0</b><span>100% remotas</span></div>
         <div class="stat"><b id="sRio">0</b><span>no Rio de Janeiro</span></div>
         <div class="stat"><b id="sNovas">0</b><span>novas nas últimas 24h</span></div>
@@ -360,9 +360,11 @@ const iniciais = s => (s||"?").split(/\s+/).slice(0,2).map(w=>w[0]||"").join("")
 const hexA = (h,a) => {const n=parseInt((h||"#A3AEC2").slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`};
 const logoCor = s => {let h=0;for(const c of (s||"X"))h=(h*31+c.charCodeAt(0))%360;return `linear-gradient(135deg,hsl(${h} 62% 48%),hsl(${(h+40)%360} 70% 38%))`};
 const cor = a => AREA_COR[a] || "#A3AEC2";
-const NOVA_H = 24, DIAS = 7;
+const NOVA_H = 24, DIAS = 7, DIAS_OFICIAL = 30;
+const FONTES_OFICIAIS = ["greenhouse", "greenhouse_eu", "lever", "ashby", "workable", "smartrecruiters", "recruitee"];
+const janela = v => FONTES_OFICIAIS.includes(v.fonte) ? DIAS_OFICIAL : DIAS;
 function rel(d){const h=Math.max(0,Math.floor((Date.now()-d.getTime())/36e5));if(h<1)return"agora há pouco";if(h<24)return`há ${h}h`;const dd=Math.floor(h/24);return dd===1?"há 1 dia":`há ${dd} dias`}
-function sai(d){const r=DIAS*864e5-(Date.now()-d.getTime());const dd=Math.ceil(r/864e5);return dd<=1?"sai do ar amanhã":`sai do ar em ${dd} dias`}
+function sai(d,dias=DIAS){const r=dias*864e5-(Date.now()-d.getTime());const dd=Math.ceil(r/864e5);return dd<=1?"sai do ar amanhã":`sai do ar em ${dd} dias`}
 
 // Checagem de configuração
 if (SUPABASE_URL.startsWith("COLOQUE_AQUI") || SUPABASE_ANON_KEY.startsWith("COLOQUE_AQUI")) {
@@ -459,7 +461,13 @@ async function mostrarApp(user) {
 
 async function carregarVagas() {
   $("#resCount").textContent = "Carregando vagas…";
-  const { data, error } = await sb.from("vagas_ativas").select("*").order("data_publicacao", { ascending: false });
+  // Vaga de quadro oficial da empresa: fica enquanto aberta, até 30 dias.
+  // Agregadores e curadoria: 7 dias (não dá pra saber se fechou).
+  const d7 = new Date(Date.now() - 7*864e5).toISOString();
+  const d30 = new Date(Date.now() - 30*864e5).toISOString();
+  const { data, error } = await sb.from("vagas").select("*")
+    .or(`data_publicacao.gte.${d7},and(fonte.in.(${FONTES_OFICIAIS.join(",")}),data_publicacao.gte.${d30})`)
+    .order("data_publicacao", { ascending: false });
   if (error) {
     $("#resCount").textContent = "Erro: " + error.message;
     $("#grid").innerHTML = `<div class="empty"><h3>Não foi possível carregar vagas</h3><p>${esc(error.message)}</p></div>`;
@@ -511,7 +519,7 @@ function renderAreas() {
 function card(v) {
   const c = cor(v.area);
   const idade = Date.now() - v.data_publicacao.getTime();
-  const pct = Math.min(100, Math.max(4, idade / (DIAS * 864e5) * 100));
+  const pct = Math.min(100, Math.max(4, idade / (janela(v) * 864e5) * 100));
   const nova = idade < NOVA_H * 36e5;
   const modeloIc = v.remoto ? "i-home" : "i-bag";
   const salario = v.salario_min || v.salario_max
@@ -534,11 +542,11 @@ function card(v) {
       ${salario ? `<span class="chip money">${esc(salario)}</span>` : ''}
     </div>
     <div class="life">
-      <div class="life-row"><span>Publicada ${rel(v.data_publicacao)}</span><span>${sai(v.data_publicacao)}</span></div>
+      <div class="life-row"><span>Publicada ${rel(v.data_publicacao)}</span><span>${sai(v.data_publicacao, janela(v))}</span></div>
       <div class="life-bar"><i style="width:${pct}%"></i></div>
     </div>
     <div class="job-foot">
-      <span class="src"><svg class="ic"><use href="#i-shield"/></svg>Link oficial · ${esc(v.fonte||'curadoria')}</span>
+      <span class="src"><svg class="ic"><use href="#i-shield"/></svg>${FONTES_OFICIAIS.includes(v.fonte) ? 'Site oficial da empresa' : 'Via ' + esc({remoteok:'Remote OK',weworkremotely:'We Work Remotely',curadoria:'curadoria Light'}[v.fonte]||v.fonte)}</span>
       <a class="apply" href="${esc(v.url_original)}" target="_blank" rel="noopener">Candidatar<svg class="ic"><use href="#i-ext"/></svg></a>
     </div>
   </article>`;

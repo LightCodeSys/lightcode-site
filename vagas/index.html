@@ -104,6 +104,8 @@ h1,h2,h3{font-family:Sora,sans-serif;letter-spacing:-.02em;margin:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:18px;padding-bottom:80px}
 .grid .job{animation:up .5s cubic-bezier(.2,.7,.2,1) both}
 @keyframes up{from{opacity:0;transform:translateY(16px)}}
+.more-wrap{display:flex;justify-content:center;margin:26px 0 8px}
+.more-wrap .btn{min-width:240px}
 .empty{grid-column:1/-1;text-align:center;padding:70px 20px;border:1px dashed var(--line2);border-radius:24px;color:var(--muted)}
 .empty h3{color:var(--text);font-size:20px;margin:14px 0 6px}
 
@@ -225,7 +227,7 @@ footer a:hover{color:var(--accentText)}
     <div class="wrap">
       <span class="eyebrow"><span class="live"></span><span>Atualizado 2x por dia útil</span></span>
       <h1>As vagas de hoje,<br><span class="serif">sem garimpo.</span></h1>
-      <p class="lead">Juntamos duas vezes por dia as vagas novas do <b>Rio de Janeiro</b> (presencial e híbrido) e do <b>remoto Brasil</b>. Só vaga recente: cada vaga fica no ar por 7 dias depois de publicada e sai sozinha.</p>
+      <p class="lead">Juntamos duas vezes por dia as vagas novas do <b>Rio de Janeiro</b> (presencial e híbrido) e do <b>remoto Brasil</b>, de operador de caixa a analista de TI. Só vaga recente: cada vaga fica no ar por 7 dias depois de publicada e sai sozinha.</p>
       <div class="hero-ctas">
         <button class="btn btn-primary" data-open="pix">Assinar por R$ 40/mês</button>
         <button class="btn btn-ghost" data-open="login">Já sou assinante</button>
@@ -275,8 +277,12 @@ footer a:hover{color:var(--accentText)}
         </div>
         <select class="sel" id="local" aria-label="Local">
           <option value="">Todos os locais</option>
-          <option value="RJ">Rio de Janeiro</option>
+          <option value="RJ">Rio de Janeiro (todas as cidades)</option>
           <option value="BR">Remoto Brasil</option>
+        </select>
+        <select class="sel" id="periodo" aria-label="Quando foi publicada">
+          <option value="">Últimos 7 dias</option>
+          <option value="24">Publicadas nas últimas 24h</option>
         </select>
         <select class="sel" id="idioma" aria-label="Idioma do anúncio">
           <option value="">Qualquer idioma</option>
@@ -301,6 +307,7 @@ footer a:hover{color:var(--accentText)}
       </div>
     </div>
     <div class="grid" id="grid"></div>
+    <div class="more-wrap" id="moreWrap" hidden><button class="btn" id="moreBtn" type="button">Mostrar mais vagas</button></div>
   </div>
 </main>
 
@@ -389,7 +396,9 @@ const WHATSAPP = "5521996591804"; // número do WhatsApp sem + nem espaços
 
 /* ====================================================================== */
 
-const AREA_COR = {Dados:"#8B6CFF",Tecnologia:"#38BDF8",Marketing:"#F472B6",Atendimento:"#34D399",Administrativo:"#FBBF24",Vendas:"#F28C38",Design:"#C084FC",Financeiro:"#2DD4BF",RH:"#FB7185",Logística:"#A3E635",Saúde:"#60A5FA",Jurídico:"#FACC15",Produto:"#F97316",Segurança:"#EF4444",Operações:"#94A3B8",Educação:"#E879F9"};
+const AREA_COR = {Dados:"#8B6CFF",Tecnologia:"#38BDF8",Marketing:"#F472B6",Atendimento:"#34D399",Administrativo:"#FBBF24",Vendas:"#F28C38",Design:"#C084FC",Financeiro:"#2DD4BF",RH:"#FB7185",Logística:"#A3E635",Saúde:"#60A5FA",Jurídico:"#FACC15",Produto:"#F97316",Segurança:"#EF4444",Operações:"#94A3B8",Educação:"#E879F9",
+  Varejo:"#F59E0B","Alimentação e hotelaria":"#FB923C","Limpeza e conservação":"#5EEAD4","Vigilância e portaria":"#A78BFA",
+  "Construção e manutenção":"#FCD34D","Motorista e entregas":"#86EFAC","Indústria e produção":"#CBD5E1","Beleza e estética":"#F9A8D4"};
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -429,7 +438,9 @@ $("#waBtn").href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Oi! Que
 let vagas = [];
 let salvas = new Set();
 let assinante = null;
-const filtro = {q:"",area:"",modelo:"",local:"",idioma:"",ordem:"rec",salvas:false};
+const filtro = {q:"",area:"",modelo:"",local:"",idioma:"",periodo:"",ordem:"rec",salvas:false};
+const POR_PAGINA = 60;
+let mostrar = POR_PAGINA;
 
 // Modais
 function abrir(id){const m=$("#m-"+id);m.hidden=false;const f=m.querySelector("input,a.btn,button[type=submit]");setTimeout(()=>f&&f.focus(),50)}
@@ -559,9 +570,18 @@ async function carregarVagas() {
   // Agregadores e curadoria: 7 dias (não dá pra saber se fechou).
   const d7 = new Date(Date.now() - 7*864e5).toISOString();
   const d30 = new Date(Date.now() - DIAS_OFICIAL*864e5).toISOString();
-  const { data, error } = await sb.from("vagas").select("*")
-    .or(`data_publicacao.gte.${d7},and(fonte.in.(${FONTES_OFICIAIS.join(",")}),data_publicacao.gte.${d30})`)
-    .order("data_publicacao", { ascending: false });
+  // O Supabase devolve no máximo 1000 linhas por consulta: busca em lotes.
+  let data = [], error = null;
+  for (let ini = 0; ini < 20000; ini += 1000) {
+    const r = await sb.from("vagas").select("*")
+      .or(`data_publicacao.gte.${d7},and(fonte.in.(${FONTES_OFICIAIS.join(",")}),data_publicacao.gte.${d30})`)
+      .order("data_publicacao", { ascending: false }).order("id", { ascending: false })
+      .range(ini, ini + 999);
+    if (r.error) { error = r.error; break; }
+    data = data.concat(r.data || []);
+    if (!r.data || r.data.length < 1000) break;
+    $("#resCount").textContent = `Carregando vagas… ${data.length}`;
+  }
   if (error) {
     $("#resCount").textContent = "Erro: " + error.message;
     $("#grid").innerHTML = `<div class="empty"><h3>Não foi possível carregar vagas</h3><p>${esc(error.message)}</p></div>`;
@@ -575,6 +595,7 @@ async function carregarVagas() {
     _local_curto: v.remoto ? (v.pais === "BR" ? "Brasil" : "Aceita Brasil") : [v.cidade, v.estado].filter(Boolean).join(", ") || "—",
   }));
   vagas.forEach(v => { v._ingles = pedeIngles(v); });
+  renderLocais();
   renderStats();
   renderUpdLine();
   render();
@@ -593,6 +614,19 @@ function renderStats() {
   $("#sRemote").textContent = vagas.filter(v => v.remoto).length;
   $("#sRio").textContent = vagas.filter(v => v.estado === "RJ" || (v.cidade || "").toLowerCase().includes("rio de janeiro")).length;
   $("#sNovas").textContent = vagas.filter(v => (Date.now() - v.data_publicacao.getTime()) < NOVA_H*36e5).length;
+}
+
+function renderLocais() {
+  const cont = {};
+  vagas.forEach(v => { if (!v.remoto && v.estado === "RJ" && v.cidade) cont[v.cidade] = (cont[v.cidade]||0) + 1; });
+  const sel = $("#local"), atual = sel.value;
+  sel.querySelectorAll("option[data-cidade]").forEach(o => o.remove());
+  Object.keys(cont).sort((a,b) => cont[b] - cont[a]).forEach(c => {
+    const o = document.createElement("option");
+    o.value = "c:" + c; o.dataset.cidade = "1"; o.textContent = `${c} (${cont[c]})`;
+    sel.appendChild(o);
+  });
+  sel.value = atual;
 }
 
 function renderUpdLine() {
@@ -642,7 +676,7 @@ function card(v) {
       <div class="life-bar"><i style="width:${pct}%"></i></div>
     </div>
     <div class="job-foot">
-      <span class="src"><svg class="ic"><use href="#i-shield"/></svg>${FONTES_OFICIAIS.includes(v.fonte) ? 'Site oficial da empresa' : 'Via ' + esc({remoteok:'Remote OK',weworkremotely:'We Work Remotely',curadoria:'curadoria Light'}[v.fonte]||v.fonte)}</span>
+      <span class="src"><svg class="ic"><use href="#i-shield"/></svg>${FONTES_OFICIAIS.includes(v.fonte) ? 'Site oficial da empresa' : 'Via ' + esc({remoteok:'Remote OK',weworkremotely:'We Work Remotely',curadoria:'curadoria Light',gupy:'Gupy'}[v.fonte]||v.fonte)}</span>
       <a class="apply" href="${esc(v.url_original)}" target="_blank" rel="noopener" data-vaga="${v.id}">Candidatar<svg class="ic"><use href="#i-ext"/></svg></a>
     </div>
   </article>`;
@@ -655,6 +689,8 @@ function render() {
     if (filtro.modelo && v._modelo !== filtro.modelo) return false;
     if (filtro.local === "RJ" && v.estado !== "RJ") return false;
     if (filtro.local === "BR" && !v.remoto) return false;
+    if (filtro.local.startsWith("c:") && (v.remoto || v.cidade !== filtro.local.slice(2))) return false;
+    if (filtro.periodo && (Date.now() - v.data_publicacao.getTime()) > Number(filtro.periodo) * 36e5) return false;
     if (filtro.salvas && !salvas.has(v.id)) return false;
     if (filtro.idioma === "pt" && v._ingles) return false;
     if (filtro.idioma === "en" && !v._ingles) return false;
@@ -665,11 +701,14 @@ function render() {
     return true;
   });
   r.sort((a,b) => filtro.ordem==="rec" ? b.data_publicacao - a.data_publicacao : a.data_publicacao - b.data_publicacao);
-  const ativo = filtro.q || filtro.area || filtro.modelo || filtro.local || filtro.idioma || filtro.salvas;
+  const ativo = filtro.q || filtro.area || filtro.modelo || filtro.local || filtro.idioma || filtro.periodo || filtro.salvas;
   $("#resCount").innerHTML = `Mostrando <b>${r.length}</b> de ${vagas.length} vagas${filtro.area?` em <b>${esc(filtro.area)}</b>`:''}`;
   $("#clearBtn").hidden = !ativo;
+  const visiveis = r.slice(0, mostrar);
+  $("#moreWrap").hidden = r.length <= mostrar;
+  $("#moreBtn").textContent = `Mostrar mais vagas (${r.length - visiveis.length} restantes)`;
   $("#grid").innerHTML = r.length
-    ? r.map((v,i) => card(v).replace('<article class="job"', `<article class="job" style="animation-delay:${Math.min(i,12)*35}ms"`)).join("")
+    ? visiveis.map((v,i) => card(v).replace('<article class="job"', `<article class="job" style="animation-delay:${Math.min(i,12)*35}ms"`)).join("")
     : `<div class="empty"><svg class="ic" style="width:34px;height:34px;color:var(--accent)"><use href="#i-search"/></svg><h3>Nenhuma vaga com esses filtros</h3><p>Tenta outra área ou limpa os filtros.</p></div>`;
   renderAreas();
 }
@@ -694,27 +733,35 @@ document.addEventListener("click", async e => {
     return;
   }
   const ab = e.target.closest("[data-area]");
-  if (ab) { filtro.area = ab.dataset.area; render(); return; }
+  if (ab) { filtro.area = ab.dataset.area; novoFiltro(); return; }
 });
 
-$("#q").addEventListener("input", e => { filtro.q = e.target.value; render(); });
+// Qualquer mudança de filtro volta para a primeira "página" de cartões
+function novoFiltro() { mostrar = POR_PAGINA; render(); }
+$("#moreBtn").addEventListener("click", () => {
+  const antes = mostrar; mostrar += POR_PAGINA; render();
+  const alvo = document.querySelectorAll("#grid .job")[antes]; if (alvo) alvo.scrollIntoView({block: "nearest"});
+});
+$("#periodo").addEventListener("change", e => { filtro.periodo = e.target.value; novoFiltro(); });
+$("#q").addEventListener("input", e => { filtro.q = e.target.value; novoFiltro(); });
 $("#segModelo").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   filtro.modelo = b.dataset.v;
   $("#segModelo").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
-  render();
+  novoFiltro();
 });
-$("#local").addEventListener("change", e => { filtro.local = e.target.value; render(); });
-$("#ordem").addEventListener("change", e => { filtro.ordem = e.target.value; render(); });
-$("#idioma").addEventListener("change", e => { filtro.idioma = e.target.value; render(); });
+$("#local").addEventListener("change", e => { filtro.local = e.target.value; novoFiltro(); });
+$("#ordem").addEventListener("change", e => { filtro.ordem = e.target.value; novoFiltro(); });
+$("#idioma").addEventListener("change", e => { filtro.idioma = e.target.value; novoFiltro(); });
 $("#onlySaved").addEventListener("click", e => {
   filtro.salvas = !filtro.salvas;
   e.currentTarget.setAttribute("aria-pressed", filtro.salvas);
-  render();
+  novoFiltro();
 });
 $("#clearBtn").addEventListener("click", () => {
-  Object.assign(filtro, {q:"",area:"",modelo:"",local:"",idioma:"",salvas:false});
-  $("#q").value = ""; $("#local").value = ""; $("#idioma").value = "";
+  Object.assign(filtro, {q:"",area:"",modelo:"",local:"",idioma:"",periodo:"",salvas:false});
+  $("#q").value = ""; $("#local").value = ""; $("#idioma").value = ""; $("#periodo").value = "";
+  mostrar = POR_PAGINA;
   $("#onlySaved").setAttribute("aria-pressed", "false");
   $("#segModelo").querySelectorAll("button").forEach((x,i) => x.setAttribute("aria-pressed", i===0));
   render();

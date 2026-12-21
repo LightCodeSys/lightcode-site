@@ -383,7 +383,8 @@ footer a:hover{color:var(--accentText)}
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Versão fixa + integridade (SRI): se o arquivo do CDN for alterado, o navegador não executa. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script>
 /* ======================================================================
    CONFIGURAÇÃO DO SUPABASE
@@ -402,6 +403,7 @@ const AREA_COR = {Dados:"#8B6CFF",Tecnologia:"#38BDF8",Marketing:"#F472B6",Atend
   "Jovem aprendiz":"#67E8F9",Estágio:"#C4B5FD"};
 
 const $ = s => document.querySelector(s);
+const linkSeguro = u => /^https?:\/\//i.test(String(u||"")) ? u : "#";
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad = n => String(n).padStart(2,"0");
 const fmtH = d => pad(d.getHours())+":"+pad(d.getMinutes());
@@ -441,6 +443,8 @@ let salvas = new Set();
 let assinante = null;
 const filtro = {q:"",area:"",modelo:"",local:"",idioma:"",periodo:"",ordem:"rec",salvas:false};
 const POR_PAGINA = 60;
+// Só as colunas que o site usa (menos tráfego no Supabase)
+const COLUNAS = "id,fonte,empresa,titulo,url_original,cidade,estado,pais,remoto,hibrido,area,senioridade,stack,salario_min,salario_max,moeda,data_publicacao,coletado_em";
 let mostrar = POR_PAGINA;
 
 // Modais
@@ -573,7 +577,7 @@ async function carregarVagas() {
   // O Supabase devolve no máximo 1000 linhas por consulta: busca em lotes.
   let data = [], error = null;
   for (let ini = 0; ini < 20000; ini += 1000) {
-    const r = await sb.from("vagas").select("*")
+    const r = await sb.from("vagas").select(COLUNAS)
       .or(`data_publicacao.gte.${d7},and(fonte.in.(${FONTES_OFICIAIS.join(",")}),data_publicacao.gte.${d30})`)
       .order("data_publicacao", { ascending: false }).order("id", { ascending: false })
       .range(ini, ini + 999);
@@ -677,7 +681,7 @@ function card(v) {
     </div>
     <div class="job-foot">
       <span class="src"><svg class="ic"><use href="#i-shield"/></svg>${FONTES_OFICIAIS.includes(v.fonte) ? 'Site oficial da empresa' : 'Via ' + esc({remoteok:'Remote OK',weworkremotely:'We Work Remotely',gupy:'Gupy'}[v.fonte]||v.fonte)}</span>
-      <a class="apply" href="${esc(v.url_original)}" target="_blank" rel="noopener" data-vaga="${v.id}">Candidatar<svg class="ic"><use href="#i-ext"/></svg></a>
+      <a class="apply" href="${esc(linkSeguro(v.url_original))}" target="_blank" rel="noopener noreferrer" data-vaga="${v.id}">Candidatar<svg class="ic"><use href="#i-ext"/></svg></a>
     </div>
   </article>`;
 }

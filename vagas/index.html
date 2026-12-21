@@ -680,7 +680,7 @@ function card(v) {
       <div class="life-bar"><i style="width:${pct}%"></i></div>
     </div>
     <div class="job-foot">
-      <span class="src"><svg class="ic"><use href="#i-shield"/></svg>${FONTES_OFICIAIS.includes(v.fonte) ? 'Site oficial da empresa' : 'Via ' + esc({remoteok:'Remote OK',weworkremotely:'We Work Remotely',gupy:'Gupy'}[v.fonte]||v.fonte)}</span>
+      <span class="src"><svg class="ic"><use href="#i-shield"/></svg>${FONTES_OFICIAIS.includes(v.fonte) ? 'Site oficial da empresa' : 'Via ' + esc({remoteok:'Remote OK',weworkremotely:'We Work Remotely',gupy:'Gupy',solides:'Sólides'}[v.fonte]||v.fonte)}</span>
       <a class="apply" href="${esc(linkSeguro(v.url_original))}" target="_blank" rel="noopener noreferrer" data-vaga="${v.id}">Candidatar<svg class="ic"><use href="#i-ext"/></svg></a>
     </div>
   </article>`;

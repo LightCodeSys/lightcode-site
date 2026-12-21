@@ -149,6 +149,8 @@ h1,h2,h3{font-family:Sora,sans-serif;letter-spacing:-.02em;margin:0}
 .field label{font-size:14px;font-weight:500}
 .field input{min-height:50px;padding:0 16px;border-radius:14px;border:1px solid var(--line2);background:var(--bg);outline:none;font-size:15.5px}
 .field input:focus{border-color:var(--accent)}
+.ok{color:#34D399;font-size:14px;margin:-4px 0 14px;padding:10px 12px;background:rgba(52,211,153,.08);border-radius:10px;border:1px solid rgba(52,211,153,.3)}
+.link-btn{background:none;border:0;padding:0;color:var(--accent);font-size:14px;cursor:pointer;text-decoration:underline}
 .err{color:#F87171;font-size:14px;margin:-4px 0 14px;padding:10px 12px;background:rgba(248,113,113,.08);border-radius:10px;border:1px solid rgba(248,113,113,.3)}
 .ok{color:var(--green);font-size:14px;margin:-4px 0 14px}
 .pix-steps{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:14px;counter-reset:s}
@@ -321,6 +323,38 @@ footer a:hover{color:var(--accentText)}
       <div class="field"><label for="lgP">Senha</label><input id="lgP" type="password" autocomplete="current-password" required></div>
       <p class="err" id="lgErr" hidden>Credenciais inválidas.</p>
       <button class="btn btn-primary" style="width:100%" type="submit" id="lgBtn">Entrar</button>
+      <p style="text-align:center;margin:14px 0 0"><button type="button" class="link-btn" id="esqueciLink">Esqueci a senha</button></p>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: esqueci a senha -->
+<div class="modal" id="m-esqueci" hidden role="dialog" aria-modal="true" aria-labelledby="esT">
+  <div class="dialog">
+    <button class="icon-btn x" data-close aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button>
+    <h2 id="esT">Esqueci a senha</h2>
+    <p class="sub">Digite o e-mail da sua assinatura. Mandamos um link para você criar uma senha nova.</p>
+    <form id="esqueciForm" novalidate>
+      <div class="field"><label for="esU">E-mail</label><input id="esU" type="email" autocomplete="username" required></div>
+      <p class="err" id="esErr" hidden></p>
+      <p class="ok" id="esOk" hidden>Se esse e-mail for de um assinante, o link chega em alguns minutos. Veja também a caixa de spam.</p>
+      <button class="btn btn-primary" style="width:100%" type="submit" id="esBtn">Enviar link</button>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: nova senha (aberto pelo link do e-mail) -->
+<div class="modal" id="m-novasenha" hidden role="dialog" aria-modal="true" aria-labelledby="nsT">
+  <div class="dialog">
+    <button class="icon-btn x" data-close aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button>
+    <h2 id="nsT">Criar senha nova</h2>
+    <p class="sub">Use pelo menos 8 caracteres.</p>
+    <form id="novaSenhaForm" novalidate>
+      <div class="field"><label for="nsP1">Senha nova</label><input id="nsP1" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="nsP2">Repita a senha</label><input id="nsP2" type="password" autocomplete="new-password" minlength="8" required></div>
+      <p class="err" id="nsErr" hidden></p>
+      <p class="ok" id="nsOk" hidden>Senha trocada. Você já está dentro.</p>
+      <button class="btn btn-primary" style="width:100%" type="submit" id="nsBtn">Salvar senha</button>
     </form>
   </div>
 </div>
@@ -381,6 +415,9 @@ if (SUPABASE_URL.startsWith("COLOQUE_AQUI") || SUPABASE_ANON_KEY.startsWith("COL
   $("#configBanner").hidden = false;
 }
 
+// Link de "esqueci a senha": o Supabase volta com #...type=recovery (o hash some depois do login)
+const veioDeRecuperacao = /type=recovery/.test(location.hash);
+
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'lv-auth' }
 });
@@ -396,7 +433,7 @@ const filtro = {q:"",area:"",modelo:"",local:"",idioma:"",ordem:"rec",salvas:fal
 
 // Modais
 function abrir(id){const m=$("#m-"+id);m.hidden=false;const f=m.querySelector("input,a.btn,button[type=submit]");setTimeout(()=>f&&f.focus(),50)}
-function fechar(){document.querySelectorAll(".modal").forEach(m=>m.hidden=true);$("#lgErr").hidden=true}
+function fechar(){document.querySelectorAll(".modal").forEach(m=>m.hidden=true);["#lgErr","#esErr","#esOk","#nsErr","#nsOk"].forEach(id=>$(id).hidden=true)}
 document.addEventListener("click",e=>{
   const o=e.target.closest("[data-open]");if(o){e.preventDefault();abrir(o.dataset.open);return}
   if(e.target.closest("[data-close]")||e.target.classList.contains("modal")){fechar();return}
@@ -412,8 +449,53 @@ $("#loginForm").addEventListener("submit", async e => {
   const password = $("#lgP").value;
   const { error } = await sb.auth.signInWithPassword({ email, password });
   btn.disabled = false; btn.textContent = "Entrar";
-  if (error) { $("#lgErr").hidden = false; $("#lgErr").textContent = error.message || "Credenciais inválidas."; return; }
+  if (error) { $("#lgErr").hidden = false; $("#lgErr").textContent = traduzErro(error); return; }
   fechar();
+});
+
+function traduzErro(error){
+  const m = String((error && error.message) || "");
+  if (/invalid login credentials/i.test(m)) return "E-mail ou senha incorretos.";
+  if (/email not confirmed/i.test(m)) return "Este e-mail ainda não foi confirmado. Fale com a gente pelo WhatsApp.";
+  if (/rate limit|too many|security purposes/i.test(m)) return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
+  if (/should be different|same.*password/i.test(m)) return "A senha nova precisa ser diferente da atual.";
+  if (/at least|too short|weak/i.test(m)) return "A senha precisa ter pelo menos 8 caracteres.";
+  if (/session|jwt|expired|invalid.*token/i.test(m)) return "O link expirou. Peça um novo em \"Esqueci a senha\".";
+  return m || "Algo deu errado. Tente de novo.";
+}
+
+// Esqueci a senha
+$("#esqueciLink").addEventListener("click", () => {
+  const email = $("#lgU").value.trim();
+  fechar(); abrir("esqueci");
+  if (email) $("#esU").value = email;
+});
+$("#esqueciForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("#esU").value.trim();
+  $("#esErr").hidden = true; $("#esOk").hidden = true;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $("#esErr").textContent = "Digite um e-mail válido."; $("#esErr").hidden = false; return; }
+  const btn = $("#esBtn"); btn.disabled = true; btn.textContent = "Enviando…";
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  btn.disabled = false; btn.textContent = "Enviar link";
+  // Mesmo recado para e-mail que existe ou não (não revela quem é assinante)
+  if (error && /rate limit|too many|security purposes/i.test(error.message || "")) { $("#esErr").textContent = traduzErro(error); $("#esErr").hidden = false; return; }
+  $("#esOk").hidden = false;
+});
+
+// Nova senha
+$("#novaSenhaForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const p1 = $("#nsP1").value, p2 = $("#nsP2").value;
+  $("#nsErr").hidden = true; $("#nsOk").hidden = true;
+  if (p1.length < 8) { $("#nsErr").textContent = "A senha precisa ter pelo menos 8 caracteres."; $("#nsErr").hidden = false; return; }
+  if (p1 !== p2) { $("#nsErr").textContent = "As duas senhas não são iguais."; $("#nsErr").hidden = false; return; }
+  const btn = $("#nsBtn"); btn.disabled = true; btn.textContent = "Salvando…";
+  const { error } = await sb.auth.updateUser({ password: p1 });
+  btn.disabled = false; btn.textContent = "Salvar senha";
+  if (error) { $("#nsErr").textContent = traduzErro(error); $("#nsErr").hidden = false; return; }
+  $("#nsOk").hidden = false; $("#nsP1").value = ""; $("#nsP2").value = "";
+  setTimeout(fechar, 1600);
 });
 
 // Logout
@@ -423,6 +505,7 @@ $("#logoutBtn").addEventListener("click", async () => {
 
 // Observa mudanças de sessão
 sb.auth.onAuthStateChange(async (event, session) => {
+  if (event === "PASSWORD_RECOVERY") abrir("novasenha");
   if (session && session.user) await mostrarApp(session.user);
   else mostrarPublic();
 });
@@ -431,6 +514,7 @@ sb.auth.onAuthStateChange(async (event, session) => {
 (async () => {
   const { data: { session } } = await sb.auth.getSession();
   if (session && session.user) await mostrarApp(session.user);
+  if (veioDeRecuperacao && session && $("#m-novasenha").hidden) abrir("novasenha");
 })();
 
 function mostrarPublic() {

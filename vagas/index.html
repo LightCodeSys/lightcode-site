@@ -568,7 +568,6 @@ async function mostrarApp(user) {
 async function carregarVagas() {
   $("#resCount").textContent = "Carregando vagas…";
   // Janela única de 7 dias (DIAS_OFICIAL = DIAS); a estrutura fica para poder voltar a diferenciar.
-  // Agregadores e curadoria: 7 dias (não dá pra saber se fechou).
   const d7 = new Date(Date.now() - 7*864e5).toISOString();
   const d30 = new Date(Date.now() - DIAS_OFICIAL*864e5).toISOString();
   // O Supabase devolve no máximo 1000 linhas por consulta: busca em lotes.
@@ -677,7 +676,7 @@ function card(v) {
       <div class="life-bar"><i style="width:${pct}%"></i></div>
     </div>
     <div class="job-foot">
-      <span class="src"><svg class="ic"><use href="#i-shield"/></svg>${FONTES_OFICIAIS.includes(v.fonte) ? 'Site oficial da empresa' : 'Via ' + esc({remoteok:'Remote OK',weworkremotely:'We Work Remotely',curadoria:'curadoria Light',gupy:'Gupy'}[v.fonte]||v.fonte)}</span>
+      <span class="src"><svg class="ic"><use href="#i-shield"/></svg>${FONTES_OFICIAIS.includes(v.fonte) ? 'Site oficial da empresa' : 'Via ' + esc({remoteok:'Remote OK',weworkremotely:'We Work Remotely',gupy:'Gupy'}[v.fonte]||v.fonte)}</span>
       <a class="apply" href="${esc(v.url_original)}" target="_blank" rel="noopener" data-vaga="${v.id}">Candidatar<svg class="ic"><use href="#i-ext"/></svg></a>
     </div>
   </article>`;

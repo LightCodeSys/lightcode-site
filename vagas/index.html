@@ -427,8 +427,9 @@ if (SUPABASE_URL.startsWith("COLOQUE_AQUI") || SUPABASE_ANON_KEY.startsWith("COL
   $("#configBanner").hidden = false;
 }
 
-// Link de "esqueci a senha": o Supabase volta com #...type=recovery (o hash some depois do login)
-const veioDeRecuperacao = /type=recovery/.test(location.hash);
+// Link de "esqueci a senha" (#...type=recovery) ou de convite (#...type=invite): o hash some depois do login
+const veioDeRecuperacao = /type=(recovery|invite)/.test(location.hash);
+const veioDeConvite = /type=invite/.test(location.hash);
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'lv-auth' }
@@ -530,7 +531,13 @@ sb.auth.onAuthStateChange(async (event, session) => {
 (async () => {
   const { data: { session } } = await sb.auth.getSession();
   if (session && session.user) await mostrarApp(session.user);
-  if (veioDeRecuperacao && session && $("#m-novasenha").hidden) abrir("novasenha");
+  if (veioDeRecuperacao && session && $("#m-novasenha").hidden) {
+    if (veioDeConvite) {
+      $("#nsT").textContent = "Bem-vindo! Crie sua senha";
+      $("#m-novasenha .sub").textContent = "É com ela que você entra no Light Vagas. Use pelo menos 8 caracteres.";
+    }
+    abrir("novasenha");
+  }
 })();
 
 function mostrarPublic() {

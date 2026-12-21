@@ -225,7 +225,7 @@ footer a:hover{color:var(--accentText)}
     <div class="wrap">
       <span class="eyebrow"><span class="live"></span><span>Atualizado 2x por dia útil</span></span>
       <h1>As vagas de hoje,<br><span class="serif">sem garimpo.</span></h1>
-      <p class="lead">Juntamos duas vezes por dia as vagas novas do <b>Rio de Janeiro</b> (presencial e híbrido) e do <b>remoto Brasil</b>. Só vaga recente e ainda aberta: a do site oficial da empresa fica enquanto estiver aberta, as demais saem em 7 dias.</p>
+      <p class="lead">Juntamos duas vezes por dia as vagas novas do <b>Rio de Janeiro</b> (presencial e híbrido) e do <b>remoto Brasil</b>. Só vaga recente: cada vaga fica no ar por 7 dias depois de publicada e sai sozinha.</p>
       <div class="hero-ctas">
         <button class="btn btn-primary" data-open="pix">Assinar por R$ 40/mês</button>
         <button class="btn btn-ghost" data-open="login">Já sou assinante</button>
@@ -400,7 +400,7 @@ const iniciais = s => (s||"?").split(/\s+/).slice(0,2).map(w=>w[0]||"").join("")
 const hexA = (h,a) => {const n=parseInt((h||"#A3AEC2").slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`};
 const logoCor = s => {let h=0;for(const c of (s||"X"))h=(h*31+c.charCodeAt(0))%360;return `linear-gradient(135deg,hsl(${h} 62% 48%),hsl(${(h+40)%360} 70% 38%))`};
 const cor = a => AREA_COR[a] || "#A3AEC2";
-const NOVA_H = 24, DIAS = 7, DIAS_OFICIAL = 30;
+const NOVA_H = 24, DIAS = 7, DIAS_OFICIAL = 7;  // só vaga recente: tudo sai em 7 dias
 const FONTES_OFICIAIS = ["greenhouse", "greenhouse_eu", "lever", "ashby", "workable", "smartrecruiters", "recruitee", "workday"];
 const janela = v => FONTES_OFICIAIS.includes(v.fonte) ? DIAS_OFICIAL : DIAS;
 // Anúncio em inglês: título sem marcas de português e com termos em inglês, ou que cita inglês.
@@ -555,10 +555,10 @@ async function mostrarApp(user) {
 
 async function carregarVagas() {
   $("#resCount").textContent = "Carregando vagas…";
-  // Vaga de quadro oficial da empresa: fica enquanto aberta, até 30 dias.
+  // Janela única de 7 dias (DIAS_OFICIAL = DIAS); a estrutura fica para poder voltar a diferenciar.
   // Agregadores e curadoria: 7 dias (não dá pra saber se fechou).
   const d7 = new Date(Date.now() - 7*864e5).toISOString();
-  const d30 = new Date(Date.now() - 30*864e5).toISOString();
+  const d30 = new Date(Date.now() - DIAS_OFICIAL*864e5).toISOString();
   const { data, error } = await sb.from("vagas").select("*")
     .or(`data_publicacao.gte.${d7},and(fonte.in.(${FONTES_OFICIAIS.join(",")}),data_publicacao.gte.${d30})`)
     .order("data_publicacao", { ascending: false });

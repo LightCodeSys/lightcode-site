@@ -464,6 +464,11 @@ function precisaSenha() { try { return localStorage.getItem(CHAVE_SENHA) || ""; 
 function marcarSenha(tipo) { try { localStorage.setItem(CHAVE_SENHA, tipo); } catch (e) {} }
 function limparSenha() { try { localStorage.removeItem(CHAVE_SENHA); } catch (e) {} }
 if (veioDeRecuperacao) marcarSenha(veioDeConvite ? "convite" : "recuperacao");
+// Link do e-mail que já foi usado ou expirou: o Supabase volta com #error=...&error_code=otp_expired
+const erroDoLink = (() => {
+  const h = new URLSearchParams(location.hash.replace(/^#/, ""));
+  return h.get("error") ? (h.get("error_code") || h.get("error")) : "";
+})();
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'lv-auth' }
@@ -602,6 +607,14 @@ sb.auth.onAuthStateChange(async (event, session) => {
   const { data: { session } } = await sb.auth.getSession();
   if (session && session.user) { await mostrarApp(session.user); if (precisaSenha()) exigirSenha(); }
   else if (!veioDeRecuperacao) limparSenha();
+  if (erroDoLink && !(session && session.user)) {
+    history.replaceState(null, "", location.pathname + location.search);   // tira o erro da barra de endereço
+    abrir("esqueci");
+    $("#esErr").textContent = erroDoLink === "otp_expired"
+      ? "Esse link já foi usado ou expirou (cada link funciona uma vez só). Digite seu e-mail para receber um novo."
+      : "Não deu para abrir esse link. Digite seu e-mail para receber um novo.";
+    $("#esErr").hidden = false;
+  }
 })();
 
 function mostrarPublic() {

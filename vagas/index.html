@@ -153,6 +153,9 @@ h1,h2,h3{font-family:Sora,sans-serif;letter-spacing:-.02em;margin:0}
 .regras li::before{content:"○ ";}
 .regras li.ok-r{color:#34D399}
 .regras li.ok-r::before{content:"✓ ";}
+#m-novasenha.obrigatorio .x{display:none}
+.sair-link{display:block;margin:14px auto 0;background:none;border:0;color:var(--muted);font-size:13.5px;text-decoration:underline;cursor:pointer}
+#m-novasenha:not(.obrigatorio) .sair-link{display:none}
 .ok{color:#34D399;font-size:14px;margin:-4px 0 14px;padding:10px 12px;background:rgba(52,211,153,.08);border-radius:10px;border:1px solid rgba(52,211,153,.3)}
 .link-btn{background:none;border:0;padding:0;color:var(--accent);font-size:14px;cursor:pointer;text-decoration:underline}
 .err{color:#F87171;font-size:14px;margin:-4px 0 14px;padding:10px 12px;background:rgba(248,113,113,.08);border-radius:10px;border:1px solid rgba(248,113,113,.3)}
@@ -384,6 +387,7 @@ footer a:hover{color:var(--accentText)}
       <p class="err" id="nsErr" hidden></p>
       <p class="ok" id="nsOk" hidden>Senha trocada. Você já está dentro.</p>
       <button class="btn btn-primary" style="width:100%" type="submit" id="nsBtn">Salvar senha</button>
+      <button type="button" class="sair-link" id="nsSair">Sair sem criar a senha</button>
     </form>
   </div>
 </div>
@@ -453,6 +457,13 @@ if (SUPABASE_URL.startsWith("COLOQUE_AQUI") || SUPABASE_ANON_KEY.startsWith("COL
 // Link de "esqueci a senha" (#...type=recovery) ou de convite (#...type=invite): o hash some depois do login
 const veioDeRecuperacao = /type=(recovery|invite)/.test(location.hash);
 const veioDeConvite = /type=invite/.test(location.hash);
+// Quem entrou por um link de convite/recuperação precisa criar a senha antes de usar o site.
+// Fica marcado no navegador para valer também se a pessoa recarregar a página.
+const CHAVE_SENHA = "lv_precisa_senha";
+function precisaSenha() { try { return localStorage.getItem(CHAVE_SENHA) || ""; } catch (e) { return veioDeRecuperacao ? "1" : ""; } }
+function marcarSenha(tipo) { try { localStorage.setItem(CHAVE_SENHA, tipo); } catch (e) {} }
+function limparSenha() { try { localStorage.removeItem(CHAVE_SENHA); } catch (e) {} }
+if (veioDeRecuperacao) marcarSenha(veioDeConvite ? "convite" : "recuperacao");
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'lv-auth' }
@@ -473,7 +484,7 @@ let mostrar = POR_PAGINA;
 
 // Modais
 function abrir(id){const m=$("#m-"+id);m.hidden=false;const f=m.querySelector("input,a.btn,button[type=submit]");setTimeout(()=>f&&f.focus(),50)}
-function fechar(){document.querySelectorAll(".modal").forEach(m=>m.hidden=true);["#lgErr","#esErr","#esOk","#nsErr","#nsOk"].forEach(id=>$(id).hidden=true)}
+function fechar(forcar){document.querySelectorAll(".modal").forEach(m=>{if(!forcar&&m.classList.contains("obrigatorio"))return;m.hidden=true});["#lgErr","#esErr","#esOk","#nsErr","#nsOk"].forEach(id=>$(id).hidden=true)}
 document.addEventListener("click",e=>{
   const o=e.target.closest("[data-open]");if(o){e.preventDefault();abrir(o.dataset.open);return}
   if(e.target.closest("[data-close]")||e.target.classList.contains("modal")){fechar();return}
@@ -542,6 +553,20 @@ $("#nsP1").addEventListener("input", e => {
   });
 });
 
+function exigirSenha() {
+  const m = $("#m-novasenha");
+  if (precisaSenha() === "convite") {
+    $("#nsT").textContent = "Bem-vindo! Crie sua senha";
+    $("#m-novasenha .sub").textContent = "É com ela que você entra no Light Vagas. Siga as regras abaixo.";
+  }
+  m.classList.add("obrigatorio");
+  if (m.hidden) abrir("novasenha");
+}
+$("#nsSair").addEventListener("click", async () => {
+  limparSenha(); $("#m-novasenha").classList.remove("obrigatorio"); fechar(true);
+  await sb.auth.signOut();
+});
+
 // Nova senha
 $("#novaSenhaForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -555,32 +580,28 @@ $("#novaSenhaForm").addEventListener("submit", async e => {
   btn.disabled = false; btn.textContent = "Salvar senha";
   if (error) { $("#nsErr").textContent = traduzErro(error); $("#nsErr").hidden = false; return; }
   $("#nsOk").hidden = false; $("#nsP1").value = ""; $("#nsP2").value = ""; $("#nsP1").dispatchEvent(new Event("input"));
-  setTimeout(fechar, 1600);
+  limparSenha(); $("#m-novasenha").classList.remove("obrigatorio");
+  setTimeout(() => fechar(true), 1600);
 });
 
 // Logout
 $("#logoutBtn").addEventListener("click", async () => {
+  limparSenha();
   await sb.auth.signOut();
 });
 
 // Observa mudanças de sessão
 sb.auth.onAuthStateChange(async (event, session) => {
-  if (event === "PASSWORD_RECOVERY") abrir("novasenha");
-  if (session && session.user) await mostrarApp(session.user);
-  else mostrarPublic();
+  if (event === "PASSWORD_RECOVERY") marcarSenha(precisaSenha() || "recuperacao");
+  if (session && session.user) { await mostrarApp(session.user); if (precisaSenha()) exigirSenha(); }
+  else { limparSenha(); $("#m-novasenha").classList.remove("obrigatorio"); mostrarPublic(); }
 });
 
 // Verifica sessão inicial
 (async () => {
   const { data: { session } } = await sb.auth.getSession();
-  if (session && session.user) await mostrarApp(session.user);
-  if (veioDeRecuperacao && session && $("#m-novasenha").hidden) {
-    if (veioDeConvite) {
-      $("#nsT").textContent = "Bem-vindo! Crie sua senha";
-      $("#m-novasenha .sub").textContent = "É com ela que você entra no Light Vagas. Siga as regras abaixo.";
-    }
-    abrir("novasenha");
-  }
+  if (session && session.user) { await mostrarApp(session.user); if (precisaSenha()) exigirSenha(); }
+  else if (!veioDeRecuperacao) limparSenha();
 })();
 
 function mostrarPublic() {

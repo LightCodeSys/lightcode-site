@@ -162,6 +162,11 @@ h1,h2,h3{font-family:Sora,sans-serif;letter-spacing:-.02em;margin:0}
 .pix-steps li::before{counter-increment:s;content:counter(s);flex:none;width:30px;height:30px;border-radius:50%;background:rgba(242,140,56,.14);color:var(--accentText);font-family:Sora,sans-serif;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
 .pix-steps small{display:block;color:var(--muted);font-size:13.5px}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(242,140,56,.14);color:var(--accentText);font-size:12.5px;font-weight:600;letter-spacing:.02em}
+.preco-de{text-decoration:line-through;opacity:.7;font-weight:500;margin-right:4px;white-space:nowrap}
+.preco{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:-4px 0 14px}
+.preco .preco-de{font-size:16px;color:var(--muted)}
+.preco b{font-family:Sora,sans-serif;font-size:30px;color:var(--text)}
+.preco small{color:var(--muted);font-size:14px}
 .price-note{font-size:13px;color:var(--muted);text-align:center;margin-top:14px}
 
 footer{border-top:1px solid var(--line);padding:40px 0;color:var(--muted);font-size:14px}
@@ -230,11 +235,11 @@ footer a:hover{color:var(--accentText)}
       <h1>As vagas de hoje,<br><span class="serif">sem garimpo.</span></h1>
       <p class="lead">Juntamos duas vezes por dia as vagas novas do <b>Rio de Janeiro</b> (presencial e híbrido) e do <b>remoto Brasil</b>, de operador de caixa a analista de TI. Só vaga recente: cada vaga fica no ar por 7 dias depois de publicada e sai sozinha.</p>
       <div class="hero-ctas">
-        <button class="btn btn-primary" data-open="pix">Assinar por R$ 40/mês</button>
+        <button class="btn btn-primary" data-open="pix">Assinar por R$ 29,90/mês <span class="preco-de" aria-label="antes R$ 39,90">R$ 39,90</span></button>
         <button class="btn btn-ghost" data-open="login">Já sou assinante</button>
       </div>
       <div class="hero-proof">
-        <div><b>23+</b>empresas monitoradas</div>
+        <div><b>200+</b>vagas novas por dia</div>
         <div><b>2x</b>atualizações por dia útil</div>
         <div><b>R$ 0</b>taxa pra candidatura</div>
       </div>
@@ -379,13 +384,14 @@ footer a:hover{color:var(--accentText)}
 <div class="modal" id="m-pix" hidden role="dialog" aria-modal="true" aria-labelledby="pxT">
   <div class="dialog">
     <button class="icon-btn x" data-close aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button>
-    <span class="badge">R$ 40 · 30 dias de acesso</span>
+    <span class="badge">Preço de lançamento</span>
     <h2 id="pxT">Assinar é rapidinho</h2>
+    <p class="preco"><span class="preco-de" aria-label="antes R$ 39,90">R$ 39,90</span><b>R$ 29,90</b><small>por 30 dias de acesso</small></p>
     <p class="sub">Sem cadastro de cartão e sem renovação automática.</p>
     <ol class="pix-steps">
-      <li><div>Pague o Pix de R$ 40<small>Chave: número de telefone enviado no WhatsApp.</small></div></li>
+      <li><div>Pague o Pix de R$ 29,90<small>Chave: número de telefone enviado no WhatsApp.</small></div></li>
       <li><div>Mande o comprovante<small>Pelo mesmo WhatsApp.</small></div></li>
-      <li><div>Receba seu e-mail e senha<small>Acesso liberado por 30 dias.</small></div></li>
+      <li><div>Receba o convite por e-mail<small>Você cria sua senha e o acesso vale 30 dias.</small></div></li>
     </ol>
     <a class="btn btn-wa" id="waBtn" target="_blank" rel="noopener"><svg class="ic"><use href="#i-wa"/></svg>Falar no WhatsApp</a>
     <p class="price-note">Garantia de 7 dias: devolução integral pelo mesmo Pix.<br>Ao assinar, você concorda com os <a href="termos.html" style="text-decoration:underline">Termos</a> e a <a href="privacidade.html" style="text-decoration:underline">Política de Privacidade</a>.</p>
@@ -445,7 +451,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 
 // WhatsApp link
-$("#waBtn").href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Oi! Quero assinar o Light Vagas (R$ 40 por 30 dias).")}`;
+$("#waBtn").href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Oi! Quero assinar o Light Vagas (R$ 29,90 por 30 dias).")}`;
 
 // Estado local
 let vagas = [];

@@ -151,6 +151,10 @@ h1,h2,h3{font-family:Sora,sans-serif;letter-spacing:-.02em;margin:0}
 .field label{font-size:14px;font-weight:500}
 .field input{min-height:50px;padding:0 16px;border-radius:14px;border:1px solid var(--line2);background:var(--bg);outline:none;font-size:15.5px}
 .field input:focus{border-color:var(--accent)}
+.regras{list-style:none;margin:-4px 0 14px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:13px;color:var(--muted)}
+.regras li::before{content:"○ ";}
+.regras li.ok-r{color:#34D399}
+.regras li.ok-r::before{content:"✓ ";}
 .ok{color:#34D399;font-size:14px;margin:-4px 0 14px;padding:10px 12px;background:rgba(52,211,153,.08);border-radius:10px;border:1px solid rgba(52,211,153,.3)}
 .link-btn{background:none;border:0;padding:0;color:var(--accent);font-size:14px;cursor:pointer;text-decoration:underline}
 .err{color:#F87171;font-size:14px;margin:-4px 0 14px;padding:10px 12px;background:rgba(248,113,113,.08);border-radius:10px;border:1px solid rgba(248,113,113,.3)}
@@ -355,10 +359,18 @@ footer a:hover{color:var(--accentText)}
   <div class="dialog">
     <button class="icon-btn x" data-close aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button>
     <h2 id="nsT">Criar senha nova</h2>
-    <p class="sub">Use pelo menos 8 caracteres.</p>
+    <p class="sub">Crie uma senha forte: ela protege o seu acesso.</p>
     <form id="novaSenhaForm" novalidate>
-      <div class="field"><label for="nsP1">Senha nova</label><input id="nsP1" type="password" autocomplete="new-password" minlength="8" required></div>
-      <div class="field"><label for="nsP2">Repita a senha</label><input id="nsP2" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="nsP1">Senha nova</label><input id="nsP1" type="password" autocomplete="new-password" minlength="10" required aria-describedby="nsRegras"></div>
+      <ul class="regras" id="nsRegras" aria-live="polite">
+        <li data-r="tam">10 caracteres ou mais</li>
+        <li data-r="mai">Uma letra maiúscula</li>
+        <li data-r="min">Uma letra minúscula</li>
+        <li data-r="num">Um número</li>
+        <li data-r="esp">Um caractere especial (!@#$…)</li>
+        <li data-r="esp2">Sem espaço no começo ou no fim</li>
+      </ul>
+      <div class="field"><label for="nsP2">Repita a senha</label><input id="nsP2" type="password" autocomplete="new-password" minlength="10" required></div>
       <p class="err" id="nsErr" hidden></p>
       <p class="ok" id="nsOk" hidden>Senha trocada. Você já está dentro.</p>
       <button class="btn btn-primary" style="width:100%" type="submit" id="nsBtn">Salvar senha</button>
@@ -476,7 +488,8 @@ function traduzErro(error){
   if (/email not confirmed/i.test(m)) return "Este e-mail ainda não foi confirmado. Fale com a gente pelo WhatsApp.";
   if (/rate limit|too many|security purposes/i.test(m)) return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
   if (/should be different|same.*password/i.test(m)) return "A senha nova precisa ser diferente da atual.";
-  if (/at least|too short|weak/i.test(m)) return "A senha precisa ter pelo menos 8 caracteres.";
+  if (/at least|too short|weak|should contain|characters/i.test(m)) return "A senha não atende às regras: 10 caracteres ou mais, com maiúscula, minúscula, número e caractere especial.";
+  if (/pwned|leaked|compromised/i.test(m)) return "Essa senha apareceu em vazamentos conhecidos. Escolha outra.";
   if (/session|jwt|expired|invalid.*token/i.test(m)) return "O link expirou. Peça um novo em \"Esqueci a senha\".";
   return m || "Algo deu errado. Tente de novo.";
 }
@@ -500,18 +513,37 @@ $("#esqueciForm").addEventListener("submit", async e => {
   $("#esOk").hidden = false;
 });
 
+// Regras de senha (iguais às configuradas no Supabase: mínimo 10, maiúscula, minúscula, número e símbolo)
+function regrasSenha(p) {
+  return [
+    { id: "tam", ok: p.length >= 10, txt: "10 caracteres ou mais" },
+    { id: "mai", ok: /[A-Z]/.test(p), txt: "uma letra maiúscula" },
+    { id: "min", ok: /[a-z]/.test(p), txt: "uma letra minúscula" },
+    { id: "num", ok: /[0-9]/.test(p), txt: "um número" },
+    { id: "esp", ok: /[^A-Za-z0-9\s]/.test(p), txt: "um caractere especial" },
+    { id: "esp2", ok: p.length > 0 && p === p.trim(), txt: "sem espaço no começo ou no fim" },
+  ];
+}
+$("#nsP1").addEventListener("input", e => {
+  regrasSenha(e.target.value).forEach(r => {
+    const li = document.querySelector(`#nsRegras [data-r="${r.id}"]`);
+    if (li) li.classList.toggle("ok-r", r.ok);
+  });
+});
+
 // Nova senha
 $("#novaSenhaForm").addEventListener("submit", async e => {
   e.preventDefault();
   const p1 = $("#nsP1").value, p2 = $("#nsP2").value;
   $("#nsErr").hidden = true; $("#nsOk").hidden = true;
-  if (p1.length < 8) { $("#nsErr").textContent = "A senha precisa ter pelo menos 8 caracteres."; $("#nsErr").hidden = false; return; }
+  const falta = regrasSenha(p1).filter(r => !r.ok).map(r => r.txt);
+  if (falta.length) { $("#nsErr").textContent = "Falta na senha: " + falta.join(", ") + "."; $("#nsErr").hidden = false; return; }
   if (p1 !== p2) { $("#nsErr").textContent = "As duas senhas não são iguais."; $("#nsErr").hidden = false; return; }
   const btn = $("#nsBtn"); btn.disabled = true; btn.textContent = "Salvando…";
   const { error } = await sb.auth.updateUser({ password: p1 });
   btn.disabled = false; btn.textContent = "Salvar senha";
   if (error) { $("#nsErr").textContent = traduzErro(error); $("#nsErr").hidden = false; return; }
-  $("#nsOk").hidden = false; $("#nsP1").value = ""; $("#nsP2").value = "";
+  $("#nsOk").hidden = false; $("#nsP1").value = ""; $("#nsP2").value = ""; $("#nsP1").dispatchEvent(new Event("input"));
   setTimeout(fechar, 1600);
 });
 
@@ -534,7 +566,7 @@ sb.auth.onAuthStateChange(async (event, session) => {
   if (veioDeRecuperacao && session && $("#m-novasenha").hidden) {
     if (veioDeConvite) {
       $("#nsT").textContent = "Bem-vindo! Crie sua senha";
-      $("#m-novasenha .sub").textContent = "É com ela que você entra no Light Vagas. Use pelo menos 8 caracteres.";
+      $("#m-novasenha .sub").textContent = "É com ela que você entra no Light Vagas. Siga as regras abaixo.";
     }
     abrir("novasenha");
   }
